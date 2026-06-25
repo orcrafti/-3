@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>משחק קפיצות</title>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial,sans-serif;
+overflow:hidden;
+background:#87CEEB;
+}
+
+/* HUD */
+#hud{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+display:flex;
+justify-content:space-around;
+background:rgba(0,0,0,0.75);
+color:white;
+padding:10px;
+font-weight:bold;
+z-index:1000;
+}
+
+/* מסכים */
+#menu,
+#shop,
+#custom,
+#gameOver{
+position:absolute;
+top:0;
+left:0;
+width:100%;
+height:100%;
+display:none;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+}
+
+#menu{
+display:flex;
+background:
+linear-gradient(
+#87CEEB 0%,
+#87CEEB 60%,
+#7CFC00 60%,
+#32CD32 100%
+);
+
+color:white;
+text-shadow:2px 2px 4px black;
+}
+
+/* עננים */
+#menu::before{
+content:"☁️ ☁️ ☁️ ☁️";
+position:absolute;
+top:80px;
+font-size:50px;
+opacity:0.8;
+animation:clouds 20s linear infinite;
+}
+
+@keyframes clouds{
+from{
+transform:translateX(-300px);
+}
+to{
+transform:translateX(120vw);
+}
+}
+
+/* כפתורים */
+button{
+padding:12px 18px;
+margin:6px;
+border:none;
+border-radius:12px;
+font-size:18px;
+font-weight:bold;
+cursor:pointer;
+transition:0.2s;
+}
+
+button:hover{
+transform:scale(1.05);
+}
+
+/* ראשי */
+#startBtn{
+background:#00ffcc;
+}
+
+#shopBtn{
+background:#ffcc00;
+}
+
+#customBtn{
+background:#a020f0;
+color:white;
+}
+
+/* רמות */
+.levelBox{
+display:flex;
+gap:10px;
+margin-top:10px;
+}
+
+.levelBtn{
+width:120px;
+height:55px;
+border-radius:14px;
+color:white;
+font-size:18px;
+}
+
+.easy{
+background:#2ecc71;
+}
+
+.normal{
+background:#f39c12;
+}
+
+.hard{
+background:#e74c3c;
+}
+
+.active{
+outline:4px solid white;
+}
+
+/* חנות */
+.shopBtn{
+background:#27ae60;
+color:white;
+width:260px;
+}
+
+/* התאמה אישית */
+#drawCanvas{
+border:3px solid black;
+background:white;
+}
+
+/* פסילה */
+#gameOver{
+background:rgba(0,0,0,0.85);
+color:white;
+}
+
+.restartBtn{
+background:#00e5ff;
+}
+
+.homeBtn{
+background:#ffd54f;
+}
+
+/* משחק */
+#game{
+display:none;
+background:#87CEEB;
+}
+
+/* כפתור קפיצה לטלפון */
+#jumpBtn{
+position:fixed;
+bottom:20px;
+left:20px;
+width:90px;
+height:90px;
+border-radius:50%;
+font-size:28px;
+display:none;
+background:#00ffcc;
+z-index:999;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="hud">
+<div>💰 כסף: <span id="coins">0</span></div>
+<div>💎 יהלומים: <span id="diamonds">0</span></div>
+<div>⚡ מהירות: <span id="speedText">5</span></div>
+<div>🏆 רמה: <span id="levelText">קל</span></div>
+</div>
+
+<div id="menu">
+
+<h1>🎮 משחק קפיצות</h1>
+
+<button id="startBtn">התחל משחק</button>
+
+<button id="shopBtn" onclick="openShop()">
+🛒 חנות
+</button>
+
+<button id="customBtn" onclick="openCustom()">
+🎨 התאמה אישית (5💎)
+</button>
+
+<h2>בחר רמה</h2>
+
+<div class="levelBox">
+
+<button
+id="easyBtn"
+class="levelBtn easy active"
+onclick="setDifficulty('easy')">
+קל
+</button>
+
+<button
+id="normalBtn"
+class="levelBtn normal"
+onclick="setDifficulty('normal')">
+רגיל
+</button>
+
+<button
+id="hardBtn"
+class="levelBtn hard"
+onclick="setDifficulty('hard')">
+קשה
+</button>
+
+</div>
+
+</div>
+
+<!-- חנות -->
+<div id="shop">
+
+<h1>🛒 חנות</h1>
+
+<button class="shopBtn" onclick="buyDiamond()">
+💎 קנה יהלום (100💰)
+</button>
+
+<button class="shopBtn" onclick="buySpeed()">
+⚡ שדרוג מהירות (1💎)
+</button>
+
+<button class="shopBtn" onclick="buyJump()">
+🦘 שדרוג קפיצה (1💎)
+</button>
+
+<button onclick="closeShop()">
+⬅ חזור
+</button>
+
+</div>
+
+<!-- התאמה אישית -->
+<div id="custom">
+
+<h1>🎨 התאמה אישית</h1>
+
+<canvas
+id="drawCanvas"
+width="200"
+height="200">
+</canvas>
+
+<button onclick="saveSkin()">
+💾 שמור
+</button>
+
+<button onclick="clearSkin()">
+🧽 נקה
+</button>
+
+<button onclick="closeCustom()">
+⬅ חזור
+</button>
+
+</div>
+
+<!-- פסילה -->
+<div id="gameOver">
+
+<h1>💀 נפסלת</h1>
+
+<button
+class="restartBtn"
+onclick="restart()">
+🔁 משחק חדש
+</button>
+
+<button
+class="homeBtn"
+onclick="home()">
+🏠 מסך הבית
+</button>
+
+</div>
+
+<button id="jumpBtn">⬆</button>
+
+<canvas id="game" width="1000" height="400"></canvas><script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const drawCanvas = document.getElementById("drawCanvas");
+const dtx = drawCanvas.getContext("2d");
+
+/* נתונים */
+let player;
+let obstacles = [];
+
+let coins = Number(localStorage.getItem("coins")) || 0;
+let diamonds = Number(localStorage.getItem("diamonds")) || 0;
+
+let speedUpgrade = Number(localStorage.getItem("speedUpgrade")) || 0;
+let jumpUpgrade = Number(localStorage.getItem("jumpUpgrade")) || 0;
+
+let gameSpeed = 4;
+let difficulty = "easy";
+
+let running = false;
+let dead = false;
+
+let obstacleTimer = null;
+let animationId = null;
+
+/* סקין */
+let customSkin = localStorage.getItem("customSkin");
+
+/* HUD */
+function updateHUD(){
+
+document.getElementById("coins").innerText = coins;
+document.getElementById("diamonds").innerText = diamonds;
+
+document.getElementById("speedText").innerText =
+(gameSpeed + speedUpgrade).toFixed(1);
+
+}
+
+updateHUD();
+
+/* שמירה */
+function saveData(){
+
+localStorage.setItem("coins", coins);
+localStorage.setItem("diamonds", diamonds);
+
+localStorage.setItem(
+"speedUpgrade",
+speedUpgrade
+);
+
+localStorage.setItem(
+"jumpUpgrade",
+jumpUpgrade
+);
+
+if(customSkin){
+localStorage.setItem(
+"customSkin",
+customSkin
+);
+}
+
+}
+
+/* בחירת רמה */
+function setDifficulty(level){
+
+difficulty = level;
+
+document
+.getElementById("easyBtn")
+.classList.remove("active");
+
+document
+.getElementById("normalBtn")
+.classList.remove("active");
+
+document
+.getElementById("hardBtn")
+.classList.remove("active");
+
+document
+.getElementById(level + "Btn")
+.classList.add("active");
+
+if(level === "easy"){
+gameSpeed = 4;
+document.getElementById("levelText").innerText = "קל";
+}
+
+if(level === "normal"){
+gameSpeed = 6;
+document.getElementById("levelText").innerText = "רגיל";
+}
+
+if(level === "hard"){
+gameSpeed = 8;
+document.getElementById("levelText").innerText = "קשה";
+}
+
+updateHUD();
+
+}
+
+/* התחלת משחק */
+document
+.getElementById("startBtn")
+.onclick = startGame;
+
+function startGame(){
+
+hideAll();
+
+canvas.style.display = "block";
+
+document
+.getElementById("jumpBtn")
+.style.display = "block";
+
+player = {
+
+x:100,
+y:300,
+
+w:40,
+h:40,
+
+dy:0,
+
+gravity:0.6,
+
+jump:-12 - jumpUpgrade
+
+};
+
+obstacles = [];
+
+running = true;
+dead = false;
+
+/* ניקוי ישן */
+if(obstacleTimer){
+clearInterval(obstacleTimer);
+}
+
+if(animationId){
+cancelAnimationFrame(animationId);
+}
+
+/* יצירת מכשולים */
+obstacleTimer = setInterval(()=>{
+
+if(!running) return;
+
+/* מרווח גדול יותר */
+obstacles.push({
+
+x:1000,
+
+y:350,
+
+w:40,
+h:40,
+
+passed:false
+
+});
+
+},1800);
+
+loop();
+
+}
+    
+/* קפיצה */
+function jump(){
+
+if(player.y >= 300){
+
+player.dy = player.jump;
+
+}
+
+}
+
+/* מחשב */
+document.addEventListener("keydown",(e)=>{
+
+if(e.code === "Space"){
+jump();
+}
+
+});
+
+/* טלפון */
+document
+.getElementById("jumpBtn")
+.addEventListener("click",jump);
+
+/* עדכון משחק */
+function update(){
+
+player.dy += player.gravity;
+player.y += player.dy;
+
+/* רצפה */
+if(player.y > 300){
+
+player.y = 300;
+player.dy = 0;
+
+}
+
+/* מכשולים */
+for(let o of obstacles){
+
+o.x -= (gameSpeed + speedUpgrade);
+
+/* קבלת כסף */
+if(!o.passed && o.x < player.x){
+
+o.passed = true;
+
+coins += 10;
+
+updateHUD();
+saveData();
+
+}
+
+/* התנגשות */
+if(
+
+player.x < o.x + o.w &&
+player.x + player.w > o.x &&
+player.y < o.y &&
+player.y + player.h > o.y - o.h
+
+){
+
+gameOver();
+
+}
+
+}
+
+/* מחיקת מכשולים ישנים */
+obstacles =
+obstacles.filter(o => o.x > -100);
+
+}
+
+/* ציור */
+function draw(){
+
+ctx.clearRect(
+0,
+0,
+canvas.width,
+canvas.height
+);
+
+/* שמיים */
+ctx.fillStyle="#87CEEB";
+ctx.fillRect(
+0,
+0,
+canvas.width,
+canvas.height
+);
+
+/* קרקע */
+ctx.fillStyle="#32CD32";
+ctx.fillRect(
+0,
+340,
+canvas.width,
+60
+);
+
+/* שחקן */
+if(customSkin){
+
+let img = new Image();
+img.src = customSkin;
+
+ctx.drawImage(
+img,
+player.x,
+player.y,
+player.w,
+player.h
+);
+
+}else{
+
+ctx.fillStyle="blue";
+
+ctx.fillRect(
+player.x,
+player.y,
+player.w,
+player.h
+);
+
+}
+
+/* מכשולים */
+ctx.fillStyle="red";
+
+for(let o of obstacles){
+
+ctx.fillRect(
+o.x,
+o.y - o.h,
+o.w,
+o.h
+);
+
+}
+
+}
+
+/* לולאת משחק */
+function loop(){
+
+if(!running) return;
+
+update();
+draw();
+
+animationId =
+requestAnimationFrame(loop);
+
+}
+
+/* פסילה */
+function gameOver(){
+
+running = false;
+dead = true;
+
+document
+.getElementById("gameOver")
+.style.display = "flex";
+
+}
+
+/* התחלה מחדש */
+function restart(){
+
+if(animationId){
+cancelAnimationFrame(animationId);
+}
+
+if(obstacleTimer){
+clearInterval(obstacleTimer);
+}
+
+startGame();
+
+}
+
+/* מסך בית */
+function home(){
+
+location.reload();
+
+}
+/* =========================
+   חנות
+========================= */
+
+function openShop(){
+
+hideAll();
+
+document
+.getElementById("shop")
+.style.display = "flex";
+
+}
+
+function closeShop(){
+
+hideAll();
+
+document
+.getElementById("menu")
+.style.display = "flex";
+
+}
+
+/* קניית יהלום */
+function buyDiamond(){
+
+if(coins >= 100){
+
+coins -= 100;
+diamonds += 1;
+
+updateHUD();
+saveData();
+
+alert("קנית יהלום! 💎");
+
+}else{
+
+alert("אין מספיק כסף 💰");
+
+}
+
+}
+
+/* שדרוג מהירות */
+function buySpeed(){
+
+if(diamonds >= 1){
+
+diamonds--;
+speedUpgrade++;
+
+updateHUD();
+saveData();
+
+alert("המהירות שודרגה! ⚡");
+
+}else{
+
+alert("אין מספיק יהלומים 💎");
+
+}
+
+}
+
+/* שדרוג קפיצה */
+function buyJump(){
+
+if(diamonds >= 1){
+
+diamonds--;
+jumpUpgrade++;
+
+updateHUD();
+saveData();
+
+alert("הקפיצה שודרגה! 🦘");
+
+}else{
+
+alert("אין מספיק יהלומים 💎");
+
+}
+
+}
+
+/* =========================
+   התאמה אישית
+========================= */
+
+function openCustom(){
+
+if(diamonds < 5){
+
+alert("צריך 5 יהלומים 💎");
+return;
+
+}
+
+diamonds -= 5;
+
+updateHUD();
+saveData();
+
+hideAll();
+
+document
+.getElementById("custom")
+.style.display = "flex";
+
+}
+
+function closeCustom(){
+
+hideAll();
+
+document
+.getElementById("menu")
+.style.display = "flex";
+
+}
+
+/* ציור סקין */
+let drawing = false;
+
+drawCanvas.addEventListener(
+"mousedown",
+()=> drawing = true
+);
+
+drawCanvas.addEventListener(
+"mouseup",
+()=> drawing = false
+);
+
+drawCanvas.addEventListener(
+"mouseleave",
+()=> drawing = false
+);
+
+drawCanvas.addEventListener(
+"mousemove",
+(e)=>{
+
+if(!drawing) return;
+
+const rect =
+drawCanvas.getBoundingClientRect();
+
+const x =
+e.clientX - rect.left;
+
+const y =
+e.clientY - rect.top;
+
+dtx.fillStyle = "black";
+dtx.fillRect(x,y,5,5);
+
+}
+);
+
+/* שמירת סקין */
+function saveSkin(){
+
+customSkin =
+drawCanvas.toDataURL();
+
+saveData();
+
+alert("הסקין נשמר! 🎨");
+
+}
+
+/* ניקוי ציור */
+function clearSkin(){
+
+dtx.clearRect(
+0,
+0,
+drawCanvas.width,
+drawCanvas.height
+);
+
+dtx.fillStyle = "white";
+
+dtx.fillRect(
+0,
+0,
+drawCanvas.width,
+drawCanvas.height
+);
+
+}
+
+/* =========================
+   עזר
+========================= */
+
+function hideAll(){
+
+document.getElementById("menu").style.display="none";
+document.getElementById("shop").style.display="none";
+document.getElementById("custom").style.display="none";
+document.getElementById("gameOver").style.display="none";
+
+}
+
+/* מילוי לבן */
+dtx.fillStyle="white";
+dtx.fillRect(
+0,
+0,
+drawCanvas.width,
+drawCanvas.height
+);
+
+/* רמה התחלתית */
+setDifficulty("easy");
+
+</script>
+
+</body>
+</html>
